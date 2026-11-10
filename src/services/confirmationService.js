@@ -1,21 +1,25 @@
 const { PrismaClient } = require('@prisma/client');
 const axios = require('axios');
 const { isValidOrderReference } = require('../utils/validation');
+const { isValidTransactionReference, buildTransactionReferenceWhere } = require('../utils/confirmation');
 const { generateTrackingCode } = require('../utils/tracking');
 const prisma = new PrismaClient();
+
+async function findTransactionReference(transactionReferenceModel, reference, session) {
+  const where = buildTransactionReferenceWhere(reference, session);
+  return transactionReferenceModel.findFirst({ where });
+}
 
 async function confirmOrder({ reference, session, userId }) {
   let transactionRef = null;
 
   // Find transaction reference if provided
   if (reference) {
-    if (!isValidOrderReference(reference)) {
+    if (!isValidOrderReference(reference) && !isValidTransactionReference(reference)) {
       throw new Error('Invalid payment reference format');
     }
 
-    transactionRef = await prisma.transactionReference.findFirst({
-      where: { orderReferences: { has: reference } },
-    });
+    transactionRef = await findTransactionReference(prisma.transactionReference, reference, session);
 
     if (!transactionRef) {
       throw new Error('Transaction reference not found');
@@ -28,6 +32,7 @@ async function confirmOrder({ reference, session, userId }) {
     orders = await prisma.order.findMany({
       where: {
         patientIdentifier: userId,
+        checkoutSessionId: session,
         paymentReference: { in: transactionRef.orderReferences },
       },
       include: {

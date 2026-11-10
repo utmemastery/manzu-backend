@@ -1,4 +1,5 @@
 const Joi = require('joi');
+const { isValidTransactionReference } = require('./confirmation');
 
 function isValidEmail(email) {
   return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email);
@@ -267,7 +268,7 @@ function validateResume(data) {
 function validateOrderConfirmation(data) {
   const schema = Joi.object({
     reference: Joi.string().custom((value, helpers) => {
-      if (value && !isValidOrderReference(value)) {
+      if (value && !isValidOrderReference(value) && !isValidTransactionReference(value)) {
         return helpers.error('any.invalid', { message: 'Invalid payment reference format' });
       }
       return value;
